@@ -10,7 +10,9 @@ const MAX_MESSAGES = 20;
 const MAX_REQUESTED_TOKENS = 800;
 const ALLOWED_ROLES = new Set(["system", "user", "assistant"]);
 const WINDOW_MS = 60_000;
-const MAX_REQUESTS_PER_WINDOW = 10;
+// One research run on the AI path uses 4 calls (bull, bear, skeptic, judge).
+// The cap still bounds a client, and a rerun inside one minute stays possible.
+const MAX_REQUESTS_PER_WINDOW = 30;
 
 const hits = new Map();
 
@@ -35,16 +37,34 @@ function sendJson(res, status, payload) {
   res.end(body);
 }
 
+/**
+ * Explicit origin allowlist for a trusted proxy or preview host.
+ * Nothing is allowed by default: the list must be set at start time.
+ */
+const ALLOWED_ORIGINS = new Set(
+  String(process.env.SENTINEL_ALLOWED_ORIGINS || "")
+    .split(",")
+    .map((value) => value.trim())
+    .filter(Boolean),
+);
+
 /** Same-origin guard: reject a browser request that a foreign page started. */
 function sameOrigin(req) {
   const origin = req.headers.origin;
   if (!origin) return true; // Non-browser client (same trust boundary as this server).
-  const host = req.headers.host;
+  let parsed;
   try {
-    return new URL(origin).host === host;
+    parsed = new URL(origin);
   } catch {
     return false;
   }
+  if (ALLOWED_ORIGINS.has(origin) || ALLOWED_ORIGINS.has(parsed.host)) return true;
+  // A proxy may rewrite Host. Compare the origin with every forwarded host value.
+  const hosts = [req.headers.host, req.headers["x-forwarded-host"]]
+    .filter(Boolean)
+    .flatMap((value) => String(value).split(","))
+    .map((value) => value.trim());
+  return hosts.includes(parsed.host);
 }
 
 function readBody(req) {

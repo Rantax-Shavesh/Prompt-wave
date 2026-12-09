@@ -51,7 +51,7 @@ export function AppShell() {
             <p className="text-[11px] leading-snug text-mist-500">
               Educational prototype. No real trading. No investment advice.
             </p>
-            <p className="font-mono text-[10px] text-mist-600">v0.1.0 · phase 0</p>
+            <p className="font-mono text-[10px] text-mist-600">v0.2.0 · phase 1</p>
           </div>
         </aside>
 

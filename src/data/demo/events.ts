@@ -63,6 +63,18 @@ export const demoEvents: MarketEvent[] = [
     provenance: "demo",
   },
   {
+    id: "evt-007",
+    companyId: "co-demo-bank",
+    date: "2026-11-05",
+    title: "Quarterly deposit trend disclosed",
+    category: "results",
+    summary: "Demo event. A supported disclosure linked to two exchange sources.",
+    direction: "positive",
+    claimIds: ["clm-009"],
+    sourceIds: ["src-bse-announcements", "src-nse-filings"],
+    provenance: "demo",
+  },
+  {
     id: "evt-006",
     companyId: "co-demo-auto",
     date: "2026-10-12",

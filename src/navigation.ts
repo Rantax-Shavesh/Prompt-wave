@@ -10,7 +10,7 @@ export interface NavItem {
 export const primaryNav: NavItem[] = [
   { to: "/", label: "Desk", icon: "grid", end: true },
   { to: "/market", label: "Market", icon: "chart" },
-  { to: "/debate", label: "Debate", icon: "scales" },
+  { to: "/research", label: "Research", icon: "scales" },
   { to: "/evidence", label: "Evidence", icon: "doc" },
   { to: "/portfolio", label: "Portfolio", icon: "wallet" },
 ];

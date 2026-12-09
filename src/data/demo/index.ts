@@ -23,7 +23,7 @@ export const demoData: DemoTaxonomy = {
 };
 
 export const demoDatasetMeta = {
-  version: "0.1.0-phase0",
+  version: "0.2.0-phase1",
   label: "Seeded demo dataset",
   provenance: "demo" as const,
   generatedAt: "2026-12-09",

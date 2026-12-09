@@ -6,6 +6,7 @@ import type {
   Provenance,
   Source,
 } from "./domain";
+import type { EvidenceItem, ResearchRun } from "./research";
 
 /**
  * Small hand-written validators. No runtime dependency is added for this.
@@ -143,4 +144,96 @@ export function validateAnalysisResult(value: unknown): value is AnalysisResult 
   if (typeof horizonDays !== "number" || horizonDays <= 0) return false;
   if (!Array.isArray(forecast.drivers) || !Array.isArray(forecast.whatWouldChangeView)) return false;
   return true;
+}
+
+/** Detailed checks for a Phase 1 research run. Used by tests and by the desk. */
+export function researchRunIssues(value: unknown): ValidationIssue[] {
+  const issues: ValidationIssue[] = [];
+  if (!value || typeof value !== "object") {
+    return [{ path: "run", message: "A research run must be an object." }];
+  }
+  const run = value as Partial<ResearchRun>;
+
+  if (!isNonEmptyString(run.question)) issues.push({ path: "question", message: "A question is required." });
+  if (!isNonEmptyString(run.forecastTarget)) {
+    issues.push({ path: "forecastTarget", message: "A forecast target is required." });
+  }
+  if (!run.attribution || (run.attribution.mode !== "ai_generated" && run.attribution.mode !== "simulated_fallback")) {
+    issues.push({ path: "attribution", message: "The attribution mode is invalid." });
+  }
+
+  if (!Array.isArray(run.roles) || run.roles.length !== 3) {
+    issues.push({ path: "roles", message: "Exactly three role outputs are required." });
+  } else {
+    const seen = new Set<string>();
+    for (const role of run.roles) {
+      if (!role || typeof role !== "object") {
+        issues.push({ path: "roles", message: "Each role must be an object." });
+        continue;
+      }
+      if (seen.has(role.role)) issues.push({ path: "roles", message: `Duplicate role "${role.role}".` });
+      seen.add(role.role);
+      if (!isNonEmptyString(role.thesis)) issues.push({ path: `roles.${role.role}`, message: "A thesis is required." });
+      if (typeof role.confidence !== "number" || role.confidence < 0 || role.confidence > 1) {
+        issues.push({ path: `roles.${role.role}`, message: "Confidence must be between 0 and 1." });
+      }
+    }
+    for (const role of ["bull", "bear", "skeptic"] as const) {
+      if (!seen.has(role)) issues.push({ path: "roles", message: `The ${role} role is missing.` });
+    }
+  }
+
+  const judge = run.judge;
+  if (!judge || typeof judge !== "object") {
+    issues.push({ path: "judge", message: "A judge verdict is required." });
+  } else {
+    if (!isNonEmptyString(judge.conclusion)) issues.push({ path: "judge.conclusion", message: "A conclusion is required." });
+    if (typeof judge.probability !== "number" || judge.probability < 0 || judge.probability > 1) {
+      issues.push({ path: "judge.probability", message: "Probability must be between 0 and 1." });
+    }
+    if (typeof judge.horizonDays !== "number" || judge.horizonDays <= 0) {
+      issues.push({ path: "judge.horizonDays", message: "The horizon must be a positive number of days." });
+    }
+    if (!["low", "medium", "high"].includes(String(judge.confidence))) {
+      issues.push({ path: "judge.confidence", message: "Confidence must be low, medium or high." });
+    }
+    if (!isNonEmptyString(judge.plainLanguage)) {
+      issues.push({ path: "judge.plainLanguage", message: "A plain-language explanation is required." });
+    }
+  }
+
+  if (!Array.isArray(run.evidence) || !Array.isArray(run.excluded)) {
+    issues.push({ path: "evidence", message: "Included and excluded evidence lists are required." });
+  } else {
+    const all = [...run.evidence, ...run.excluded];
+    const ids = new Set<string>();
+    for (const item of all) {
+      if (ids.has(item.id)) issues.push({ path: "evidence", message: `Duplicate evidence id "${item.id}".` });
+      ids.add(item.id);
+    }
+    for (const item of run.evidence) {
+      if (!item.included) issues.push({ path: `evidence.${item.id}`, message: "Included evidence must be marked included." });
+      if (item.trustTier === "blocked") {
+        issues.push({ path: `evidence.${item.id}`, message: "Blocked evidence cannot be included." });
+      }
+      if (!isNonEmptyString(item.passage)) {
+        issues.push({ path: `evidence.${item.id}`, message: "A passage or excerpt is required." });
+      }
+      if (!isNonEmptyString(item.claimText)) {
+        issues.push({ path: `evidence.${item.id}`, message: "Evidence must link to a claim." });
+      }
+      if (!isHttpsUrl(item.sourceUrl)) {
+        issues.push({ path: `evidence.${item.id}`, message: "Evidence must carry an https source link." });
+      }
+      if (item.label === "demo" && item.passageKind !== "demo_paraphrase") {
+        issues.push({ path: `evidence.${item.id}`, message: "Demo evidence must be marked as a paraphrase." });
+      }
+    }
+  }
+
+  return issues;
+}
+
+export function validateResearchRun(value: unknown): value is ResearchRun {
+  return researchRunIssues(value).length === 0;
 }

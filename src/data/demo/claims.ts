@@ -69,4 +69,12 @@ export const demoClaims: Claim[] = [
     rationale:
       "A single demo research note gives context only. One low-trust note is not enough for a supported verdict.",
   },
+  {
+    id: "clm-009",
+    text: "Deposit growth stayed broadly stable through the last quarter.",
+    status: "supported",
+    sourceIds: ["src-bse-announcements", "src-nse-filings"],
+    rationale:
+      "Two exchange announcement lists would carry the same quarterly results. The direction is supported; the exact rate is not stored in this dataset.",
+  },
 ];

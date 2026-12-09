@@ -30,6 +30,7 @@ export type ProviderErrorCode =
   | "server"
   | "secret"
   | "schema"
+  | "guard"
   | "unknown";
 
 export class ProviderError extends Error {

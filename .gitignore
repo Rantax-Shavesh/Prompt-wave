@@ -1,0 +1,15 @@
+node_modules/
+dist/
+build/
+
+# Never commit secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Logs and local artifacts
+*.log
+.playwright/
+screenshots/

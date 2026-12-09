@@ -1,0 +1,161 @@
+// Protected server-side endpoint for NVIDIA NIM.
+// The browser calls /api/nim/chat on this server. The API key stays here.
+
+import { createServer } from "node:http";
+import { NimError, chatCompletion, hasApiKey, streamChunks } from "./nimClient.mjs";
+
+const PORT = Number(process.env.PORT || 8787);
+const MAX_BODY_BYTES = 48 * 1024;
+const MAX_MESSAGES = 20;
+const MAX_REQUESTED_TOKENS = 800;
+const ALLOWED_ROLES = new Set(["system", "user", "assistant"]);
+const WINDOW_MS = 60_000;
+const MAX_REQUESTS_PER_WINDOW = 10;
+
+const hits = new Map();
+
+function rateLimited(ip) {
+  const now = Date.now();
+  const entry = hits.get(ip) ?? { count: 0, start: now };
+  if (now - entry.start > WINDOW_MS) {
+    entry.count = 0;
+    entry.start = now;
+  }
+  entry.count += 1;
+  hits.set(ip, entry);
+  return entry.count > MAX_REQUESTS_PER_WINDOW;
+}
+
+function sendJson(res, status, payload) {
+  const body = JSON.stringify(payload);
+  res.writeHead(status, {
+    "Content-Type": "application/json; charset=utf-8",
+    "Cache-Control": "no-store",
+  });
+  res.end(body);
+}
+
+/** Same-origin guard: reject a browser request that a foreign page started. */
+function sameOrigin(req) {
+  const origin = req.headers.origin;
+  if (!origin) return true; // Non-browser client (same trust boundary as this server).
+  const host = req.headers.host;
+  try {
+    return new URL(origin).host === host;
+  } catch {
+    return false;
+  }
+}
+
+function readBody(req) {
+  return new Promise((resolve, reject) => {
+    let size = 0;
+    const chunks = [];
+    req.on("data", (chunk) => {
+      size += chunk.length;
+      if (size > MAX_BODY_BYTES) {
+        reject(new NimError("request", "Request body is too large.", 413));
+        req.destroy();
+        return;
+      }
+      chunks.push(chunk);
+    });
+    req.on("end", () => resolve(Buffer.concat(chunks).toString("utf8")));
+    req.on("error", () => reject(new NimError("request", "Could not read the request body.")));
+  });
+}
+
+function validateMessages(raw) {
+  if (!Array.isArray(raw) || raw.length === 0 || raw.length > MAX_MESSAGES) {
+    throw new NimError("request", `messages must be an array of 1 to ${MAX_MESSAGES} items.`, 400);
+  }
+  return raw.map((item) => {
+    if (!item || typeof item !== "object") throw new NimError("request", "Each message must be an object.", 400);
+    const role = String(item.role || "");
+    const content = String(item.content ?? "");
+    if (!ALLOWED_ROLES.has(role)) throw new NimError("request", "Message role is not allowed.", 400);
+    if (!content.trim() || content.length > 8000) throw new NimError("request", "Message content is empty or too long.", 400);
+    return { role, content };
+  });
+}
+
+async function handleChat(req, res) {
+  if (!sameOrigin(req)) {
+    return sendJson(res, 403, { error: { category: "origin", message: "Cross-origin requests are blocked." } });
+  }
+  if (!String(req.headers["content-type"] || "").includes("application/json")) {
+    return sendJson(res, 415, { error: { category: "request", message: "Use Content-Type: application/json." } });
+  }
+  if (!hasApiKey()) {
+    return sendJson(res, 503, { error: { category: "secret", message: "AI provider is not configured on this server." } });
+  }
+  const ip = req.socket.remoteAddress || "unknown";
+  if (rateLimited(ip)) {
+    return sendJson(res, 429, { error: { category: "rate_limit", message: "Too many requests. Try again in a minute." } });
+  }
+
+  let body;
+  try {
+    body = JSON.parse(await readBody(req));
+  } catch (error) {
+    if (error instanceof NimError) return sendJson(res, error.status || 400, { error: { category: error.category, message: error.message } });
+    return sendJson(res, 400, { error: { category: "request", message: "Body is not valid JSON." } });
+  }
+
+  try {
+    const messages = validateMessages(body?.messages);
+    const requested = Number(body?.maxTokens ?? 400);
+    const maxTokens = Math.min(Math.max(Number.isFinite(requested) ? Math.trunc(requested) : 400, 16), MAX_REQUESTED_TOKENS);
+    const wantsStream = body?.stream === true;
+
+    const result = await chatCompletion({ messages, maxTokens, stream: wantsStream });
+
+    if (wantsStream) {
+      res.writeHead(200, {
+        "Content-Type": "text/event-stream; charset=utf-8",
+        "Cache-Control": "no-store",
+        Connection: "keep-alive",
+      });
+      for await (const delta of streamChunks(result.stream)) {
+        res.write(`data: ${JSON.stringify({ delta })}\n\n`);
+      }
+      res.write("data: [DONE]\n\n");
+      res.end();
+      return;
+    }
+
+    return sendJson(res, 200, {
+      model: result.model,
+      content: result.content,
+      finishReason: result.finishReason,
+      usage: result.usage,
+    });
+  } catch (error) {
+    const category = error instanceof NimError ? error.category : "provider";
+    const message = error instanceof NimError ? error.message : "The AI provider request failed.";
+    const status = error instanceof NimError && error.category === "request" ? 400 : 502;
+    // Logs stay server-side. They contain category and status only.
+    console.error(`[nim] ${category}`, error instanceof NimError ? error.status ?? "" : "");
+    return sendJson(res, status, { error: { category, message } });
+  }
+}
+
+const server = createServer((req, res) => {
+  const url = new URL(req.url || "/", `http://${req.headers.host || "localhost"}`);
+
+  if (url.pathname === "/api/nim/health") {
+    return sendJson(res, 200, { configured: hasApiKey(), provider: "nvidia-nim" });
+  }
+  if (url.pathname !== "/api/nim/chat") {
+    return sendJson(res, 404, { error: { category: "request", message: "Not found." } });
+  }
+  if (req.method !== "POST") {
+    res.setHeader("Allow", "POST");
+    return sendJson(res, 405, { error: { category: "request", message: "Use POST." } });
+  }
+  return handleChat(req, res);
+});
+
+server.listen(PORT, "0.0.0.0", () => {
+  console.log(`[nim] endpoint ready on 0.0.0.0:${PORT} (key configured: ${hasApiKey()})`);
+});

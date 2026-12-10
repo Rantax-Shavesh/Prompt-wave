@@ -30,6 +30,12 @@ const labelLegend = [
     detail: "Text a judge entered in the feed form. It is unverified until a document is retrieved and checked.",
   },
   {
+    label: "Historical demo event",
+    tone: "neutral" as const,
+    detail:
+      "A dated event in the seeded dataset. It is historical sample content, not current market information. This build has no current data.",
+  },
+  {
     label: "Live",
     tone: "signal" as const,
     detail: "Reserved for data fetched with a stored retrieval time. Nothing in this build is live.",
@@ -57,7 +63,7 @@ const limits = [
   "No live market data. No filing text. No verified citation. Every demo passage is a paraphrase, not a quotation.",
   "No price series and no market reaction. The probability is a teaching estimate on a 50 percent anchor.",
   "The AI path was not exercised against the live provider in this session if the run record says simulated fallback.",
-  "No account, no persistence and no sign-in. A reload clears the run history.",
+  "No account and no sign-in. Run history lives in this browser tab only, so a new tab starts empty.",
   "The paper portfolio is a simulation. It is not linked to the research runs and it never sends an order.",
 ];
 
@@ -68,7 +74,7 @@ export function AboutScreen() {
         eyebrow="About"
         title="What SENTINEL is, and what it is not"
         description="SENTINEL is a research and evidence desk for Indian listed companies, built as a competition prototype. It is designed to show its work."
-        meta={<Badge tone="neutral">Version 0.2.0 · Phase 1</Badge>}
+        meta={<Badge tone="neutral">Version 0.3.0 · Phase 2</Badge>}
       />
 
       <Panel title="Disclosures" eyebrow="Read this first">

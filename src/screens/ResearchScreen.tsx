@@ -10,6 +10,7 @@ import { DiffPanel, ForecastCard, GuardPanel, JudgePanel, RoleCards, RunSummary 
 import { demoCompanies } from "../data/demo/companies";
 import { demoEvents } from "../data/demo/events";
 import { useResearch } from "../state/ResearchStore";
+import { DEMO_ONLY } from "../config";
 
 function defaultQuestion(companyId: string | null): string {
   const company = demoCompanies.find((item) => item.id === companyId);
@@ -46,13 +47,14 @@ export function ResearchScreen() {
   return (
     <div className="space-y-4">
       <PageHeader
-        eyebrow="Phase 1 · Research workflow"
+        eyebrow="Research workflow"
         title="One question. Three views. One verdict."
         description="Pick a company or a dated event, then run the desk. The bull, bear and skeptic read the same evidence. A judge weighs them and states a probability with a horizon and a confidence band."
         meta={
           <>
             <ProvenanceBadge provenance="demo" />
             <Badge tone="info">Bull · Bear · Skeptic · Judge</Badge>
+            {DEMO_ONLY ? <Badge tone="caution">Deterministic demo build</Badge> : null}
             <Badge tone={latest?.run.attribution.mode === "ai_generated" ? "signal" : "caution"}>
               {latest?.run.attribution.mode === "ai_generated" ? "Model calls used" : "Rules engine ready"}
             </Badge>
@@ -240,7 +242,7 @@ export function ResearchScreen() {
           <p className="text-[12px] leading-relaxed text-mist-300">
             Choose a scope and press <span className="text-mist-100">Run research</span>. The desk needs no key to run:
             if the NVIDIA provider is not reachable it uses the rules engine and labels the result as simulated
-            fallback.
+            fallback. {DEMO_ONLY ? "This published build never calls the AI provider." : null}
           </p>
         </Panel>
       )}

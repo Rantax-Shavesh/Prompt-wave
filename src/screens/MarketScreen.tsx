@@ -101,8 +101,9 @@ export function MarketScreen() {
       </Panel>
 
       <p className="text-[11px] leading-relaxed text-mist-500">
-        No live feed is attached. The links above go to real publisher landing pages. No figure, date or passage in this
-        dataset is quoted from a real filing.
+        Every date above is a historical demo event, not current market information. No live feed is attached. The
+        links go to real publisher landing pages. No figure, date or passage in this dataset is quoted from a real
+        filing.
       </p>
     </div>
   );

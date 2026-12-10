@@ -8,6 +8,7 @@ import { Icon } from "../components/Icon";
 import { PageHeader } from "../components/PageHeader";
 import { Panel, StatTile } from "../components/Panel";
 import { demoDatasetMeta, inspectDemoDataset } from "../data/demo";
+import { DEMO_ONLY } from "../config";
 import { useResearch } from "../state/ResearchStore";
 
 type ProviderState = "checking" | "configured" | "unavailable";
@@ -26,6 +27,12 @@ export function DeskScreen() {
 
   useEffect(() => {
     let active = true;
+    if (DEMO_ONLY) {
+      setProvider("unavailable");
+      return () => {
+        active = false;
+      };
+    }
     getProviderHealth()
       .then((health) => {
         if (active) setProvider(health.configured ? "configured" : "unavailable");
@@ -39,18 +46,19 @@ export function DeskScreen() {
   }, []);
 
   const providerLabel =
-    provider === "checking" ? "Checking…" : provider === "configured" ? "Configured" : "Not reachable";
+    provider === "checking" ? "Checking…" : provider === "configured" ? "Configured" : "Not connected";
 
   return (
     <div className="space-y-4">
       <PageHeader
-        eyebrow="Phase 1 · Working research workflow"
+        eyebrow="Phase 2 · Judge-ready build"
         title="Evidence first. Forecasts last."
         description="SENTINEL studies seeded demo companies with traceable evidence, three analyst views and one judge. Refused material is shown with the reason it was refused."
         meta={
           <>
             <ProvenanceBadge provenance="demo" />
-            <Badge tone="signal">Full workflow live</Badge>
+            <Badge tone="info">Full workflow live</Badge>
+            {DEMO_ONLY ? <Badge tone="caution">Deterministic demo build</Badge> : null}
             <Badge tone="neutral">No live market feed</Badge>
           </>
         }
@@ -63,7 +71,7 @@ export function DeskScreen() {
         <StatTile
           label="AI provider"
           value={providerLabel}
-          hint="NVIDIA NIM, server-side key"
+          hint={DEMO_ONLY ? "Not called in this build" : "NVIDIA NIM, server-side key"}
           tone={provider === "unavailable" ? "caution" : "default"}
         />
         <StatTile

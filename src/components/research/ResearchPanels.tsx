@@ -63,7 +63,7 @@ export function RunSummary({ run, attempts }: { run: ResearchRun; attempts: Prov
               className={`mt-1 size-1.5 shrink-0 rounded-full ${attempt.ok ? "bg-signal" : "bg-caution"}`}
               aria-hidden="true"
             />
-            <span className="min-w-0 break-words text-mist-500">
+            <span className="min-w-0 flex-1 break-words [overflow-wrap:anywhere] text-mist-500">
               <span className="text-mist-300">{attempt.label}</span>
               {attempt.ok
                 ? " answered."
@@ -74,12 +74,12 @@ export function RunSummary({ run, attempts }: { run: ResearchRun; attempts: Prov
       </ol>
 
       {run.attribution.fallbackReason && (
-        <p className="mt-2 rounded-md border border-caution/20 bg-caution/[0.05] px-2.5 py-2 text-[11px] leading-snug text-caution">
+        <p className="mt-2 break-words [overflow-wrap:anywhere] rounded-md border border-caution/20 bg-caution/[0.05] px-2.5 py-2 text-[11px] leading-snug text-caution">
           Simulated fallback: {run.attribution.fallbackReason}
         </p>
       )}
 
-      <p className="mt-2 font-mono text-[10px] text-mist-600">
+      <p className="mt-2 break-words font-mono text-[10px] text-mist-600">
         {run.id} · {new Date(run.generatedAt).toISOString().replace("T", " ").slice(0, 19)} UTC
       </p>
     </Panel>

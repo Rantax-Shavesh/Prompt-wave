@@ -5,6 +5,7 @@ import { demoEvents } from "../data/demo/events";
 import { prepareEvidence } from "./evidence";
 import { buildRoles, buildVerdict } from "./roles";
 import { nimDebateProvider, type DebateProvider } from "./nimDebate";
+import { DEMO_ONLY } from "../config";
 
 /**
  * The research pipeline.
@@ -149,11 +150,14 @@ export async function runResearch(input: ResearchInput, options: ResearchOptions
     providerId: "deterministic",
     providerLabel: "Deterministic rules engine",
     model: null,
-    fallbackReason: "The AI provider was not used for this run.",
+    fallbackReason: DEMO_ONLY
+      ? "This build is a static demo. No AI call was made; the deterministic rules engine produced this run."
+      : "The AI provider was not used for this run.",
     roleCalls: 0,
   };
 
-  const provider = options.provider === undefined ? nimDebateProvider : options.provider;
+  const provider =
+    options.provider === undefined ? (DEMO_ONLY ? null : nimDebateProvider) : options.provider;
 
   if (provider) {
     try {

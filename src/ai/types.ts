@@ -31,6 +31,7 @@ export type ProviderErrorCode =
   | "secret"
   | "schema"
   | "guard"
+  | "provider_cooldown"
   | "unknown";
 
 export class ProviderError extends Error {

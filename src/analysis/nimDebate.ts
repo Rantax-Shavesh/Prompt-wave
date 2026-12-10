@@ -87,7 +87,9 @@ function extractJson(text: string): unknown {
 
 async function callModel(system: string, user: string, maxTokens: number, model: string | null): Promise<string> {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 40_000);
+  // The configured model reasons before it writes. Keep the bound generous but
+  // finite, so one slow call cannot hold the desk for minutes.
+  const timer = setTimeout(() => controller.abort(), 55_000);
   try {
     const response = await fetch(ENDPOINT, {
       method: "POST",
@@ -121,8 +123,15 @@ async function callModel(system: string, user: string, maxTokens: number, model:
       if (category === "origin") message = "The AI endpoint refused this page origin.";
       throw new ProviderError(code, message);
     }
-    const body = (await response.json()) as { content?: string; model?: string };
-    if (!body?.content) throw new ProviderError("schema", "The model returned an empty response.");
+    const body = (await response.json()) as { content?: string; model?: string; finishReason?: string };
+    if (!body?.content) {
+      throw new ProviderError(
+        "schema",
+        body?.finishReason === "length"
+          ? "The model used its token budget on reasoning and returned no content."
+          : "The model returned an empty response.",
+      );
+    }
     void model;
     return body.content;
   } catch (error) {
@@ -197,7 +206,7 @@ async function roleCall(
     "",
     "Answer with the JSON object only.",
   ].join("\n");
-  const raw = await callModel(system, user, 420, null);
+  const raw = await callModel(system, user, 1000, null);
   const payload = extractJson(raw) as Record<string, unknown>;
   if (!text(payload.thesis)) throw new ProviderError("schema", `The ${role} response had no thesis.`);
   if (list(payload.points).length === 0) throw new ProviderError("schema", `The ${role} response had no points.`);
@@ -273,6 +282,18 @@ function toJudge(payload: Record<string, unknown>, base: JudgeVerdict): JudgeVer
   };
 }
 
+/**
+ * Short cooldown after a provider failure. When the provider is saturated, a
+ * rerun should not sit in the same queue again: the desk falls back at once
+ * and the run record says why.
+ */
+const FAILURE_COOLDOWN_MS = 2 * 60_000;
+let lastFailureAt = 0;
+
+function noteFailure(): void {
+  lastFailureAt = Date.now();
+}
+
 export const nimDebateProvider: DebateProvider = {
   id: "nvidia-nim",
   label: "NVIDIA NIM",
@@ -291,15 +312,29 @@ export const nimDebateProvider: DebateProvider = {
     }
   },
   debate: async (input) => {
+    if (Date.now() - lastFailureAt < FAILURE_COOLDOWN_MS) {
+      throw new ProviderError(
+        "provider_cooldown",
+        "The AI provider failed in the last two minutes, so this run used the rules engine.",
+      );
+    }
     if (input.included.length === 0) {
       throw new ProviderError("schema", "There is no usable evidence for a model debate.");
     }
     const allowed = new Set(input.included.map((item) => item.id));
 
     // Four separate calls, run in sequence to stay inside the endpoint rate limit.
-    const bull = await roleCall("bull", input);
-    const bear = await roleCall("bear", input);
-    const skeptic = await roleCall("skeptic", input);
+    let bull: { payload: Record<string, unknown>; raw: string };
+    let bear: { payload: Record<string, unknown>; raw: string };
+    let skeptic: { payload: Record<string, unknown>; raw: string };
+    try {
+      bull = await roleCall("bull", input);
+      bear = await roleCall("bear", input);
+      skeptic = await roleCall("skeptic", input);
+    } catch (error) {
+      noteFailure();
+      throw error;
+    }
 
     const judgeUser = [
       `Company or scope: ${input.scope.companyName}`,
@@ -322,12 +357,18 @@ export const nimDebateProvider: DebateProvider = {
       "Answer with the JSON object only.",
     ].join("\n");
 
-    const judgeRaw = await callModel(
-      `${ROLE_RULES}\nYou are the JUDGE. Weigh the bull, bear and skeptic. Refused evidence carries no weight. Give one explicit probability and one plain-language explanation for a first-time investor.`,
-      judgeUser,
-      520,
-      null,
-    );
+    let judgeRaw: string;
+    try {
+      judgeRaw = await callModel(
+        `${ROLE_RULES}\nYou are the JUDGE. Weigh the bull, bear and skeptic. Refused evidence carries no weight. Give one explicit probability and one plain-language explanation for a first-time investor.`,
+        judgeUser,
+        1200,
+        null,
+      );
+    } catch (error) {
+      noteFailure();
+      throw error;
+    }
     const judgePayload = extractJson(judgeRaw) as Record<string, unknown>;
 
     const roles: RoleCase[] = [

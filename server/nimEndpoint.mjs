@@ -3,11 +3,15 @@
 
 import { createServer } from "node:http";
 import { NimError, chatCompletion, hasApiKey, streamChunks } from "./nimClient.mjs";
+import { SourceError, loadSource } from "./sourceProxy.mjs";
 
 const PORT = Number(process.env.PORT || 8787);
 const MAX_BODY_BYTES = 48 * 1024;
 const MAX_MESSAGES = 20;
-const MAX_REQUESTED_TOKENS = 800;
+// The configured model is a reasoning model. A small cap is spent on reasoning
+// tokens before any content is produced, so the ceiling is higher than a plain
+// chat model needs. One AI run still uses four bounded calls.
+const MAX_REQUESTED_TOKENS = 1600;
 const ALLOWED_ROLES = new Set(["system", "user", "assistant"]);
 const WINDOW_MS = 60_000;
 // One research run on the AI path uses 4 calls (bull, bear, skeptic, judge).
@@ -160,11 +164,45 @@ async function handleChat(req, res) {
   }
 }
 
+async function handleSource(req, res, id) {
+  if (!sameOrigin(req)) {
+    return sendJson(res, 403, { error: { category: "origin", message: "Cross-origin requests are blocked." } });
+  }
+  const ip = req.socket.remoteAddress || "unknown";
+  if (rateLimited(ip)) {
+    return sendJson(res, 429, { error: { category: "rate_limit", message: "Too many requests. Try again in a minute." } });
+  }
+  try {
+    const payload = await loadSource(id);
+    return sendJson(res, 200, payload);
+  } catch (error) {
+    const code = error instanceof SourceError ? error.code : "server";
+    const status = error instanceof SourceError ? error.status : 502;
+    const message = error instanceof SourceError ? error.message : "The source proxy failed.";
+    const httpStatus = error instanceof SourceError ? error.httpStatus : null;
+    console.error(`[source] ${id} ${code} ${httpStatus ?? ""}`);
+    return sendJson(res, status, { error: { category: "source", code, message, httpStatus } });
+  }
+}
+
 const server = createServer((req, res) => {
   const url = new URL(req.url || "/", `http://${req.headers.host || "localhost"}`);
 
+  const sourceMatch = url.pathname.match(/^\/api\/sources\/([a-z]+)$/);
+  if (sourceMatch) {
+    if (req.method !== "GET") {
+      res.setHeader("Allow", "GET");
+      return sendJson(res, 405, { error: { category: "request", message: "Use GET." } });
+    }
+    void handleSource(req, res, sourceMatch[1]);
+    return;
+  }
+
   if (url.pathname === "/api/nim/health") {
     return sendJson(res, 200, { configured: hasApiKey(), provider: "nvidia-nim" });
+  }
+  if (url.pathname === "/api/sources") {
+    return sendJson(res, 200, { feeds: ["rbi", "sebi", "nse"], cacheSeconds: 300 });
   }
   if (url.pathname !== "/api/nim/chat") {
     return sendJson(res, 404, { error: { category: "request", message: "Not found." } });

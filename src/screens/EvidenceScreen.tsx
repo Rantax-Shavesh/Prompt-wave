@@ -5,6 +5,7 @@ import { Icon } from "../components/Icon";
 import { PageHeader } from "../components/PageHeader";
 import { Panel } from "../components/Panel";
 import { EvidenceCard } from "../components/research/EvidenceCard";
+import { EmptyState } from "../components/ui";
 import { useResearch } from "../state/ResearchStore";
 import { tierLabel } from "../analysis/trust";
 import type { TrustTier } from "../types/research";
@@ -41,13 +42,13 @@ export function EvidenceScreen() {
           meta={<ProvenanceBadge provenance="demo" />}
         />
         <Panel title="Run the desk first" eyebrow="No run in this session">
-          <p className="text-[12px] leading-relaxed text-mist-300">
+          <EmptyState title="There is no evidence ledger yet.">
             The evidence desk reads the latest research run. Run one analysis, then every counted and refused item will
             appear here.
-          </p>
+          </EmptyState>
           <Link
             to="/research"
-            className="mt-3 inline-flex items-center gap-1.5 rounded-md border border-signal/40 bg-signal/10 px-2.5 py-1.5 text-[12px] text-signal"
+            className="mt-3 inline-flex h-10 items-center gap-1.5 rounded-lg bg-mist-50 px-4 text-[13px] font-medium text-ink-950 hover:bg-white"
           >
             Go to research <Icon name="arrow" className="size-3.5" />
           </Link>
@@ -83,29 +84,32 @@ export function EvidenceScreen() {
         meta={
           <>
             <ProvenanceBadge provenance="demo" />
+            <Badge tone="neutral">{run.scope.companyName}</Badge>
             <Badge tone="neutral">{items.length} items</Badge>
             <Badge tone="signal">{run.evidence.length} counted</Badge>
-            <Badge tone="alert">{run.excluded.length} refused</Badge>
+            {run.excluded.length > 0 && <Badge tone="alert">{run.excluded.length} refused</Badge>}
           </>
         }
       />
 
-      <div className="flex flex-wrap gap-1.5">
+      <div className="flex flex-wrap items-center gap-1.5">
         {filters.map((entry) => (
           <button
             key={entry.id}
             type="button"
             onClick={() => setFilter(entry.id)}
             aria-pressed={filter === entry.id}
-            className={`rounded-md border px-2.5 py-1.5 text-[12px] ${
-              filter === entry.id ? "border-signal/40 bg-signal/10 text-signal" : "border-line bg-ink-800 text-mist-300"
+            className={`h-8 rounded-md border px-3 text-[12px] font-medium ${
+              filter === entry.id
+                ? "border-mist-500/60 bg-mist-100 text-ink-950"
+                : "border-line text-mist-300 hover:border-mist-600 hover:text-mist-100"
             }`}
           >
             {entry.label}
           </button>
         ))}
-        <span className="ml-auto self-center font-mono text-[10px] uppercase tracking-[0.1em] text-mist-600">
-          {run.scope.companyName}
+        <span className="ml-auto font-mono text-[10px] uppercase tracking-[0.1em] text-mist-600">
+          {visible.length} shown
         </span>
       </div>
 
@@ -113,48 +117,42 @@ export function EvidenceScreen() {
         {visible.map((item) => (
           <EvidenceCard key={item.id} item={item} />
         ))}
-        {visible.length === 0 && (
-          <p className="rounded-lg border border-line bg-ink-900/70 px-3 py-4 text-[12px] text-mist-500">
-            No item matches this filter.
-          </p>
-        )}
+        {visible.length === 0 && <EmptyState title="No item matches this filter." />}
       </div>
 
-      <Panel title="Source index" eyebrow="What each link is">
-        <ul className="divide-y divide-line-soft">
+      <Panel title="Source index" eyebrow="What each link is" flush>
+        <div className="divide-y divide-line-soft border-t border-line-soft">
           {sources.map((source) => (
-            <li key={`${source.title}-${source.publisher}`} className="py-2 first:pt-0 last:pb-0">
-              <p className="text-[12px] font-medium text-mist-100">{source.title}</p>
-              <p className="text-[11px] text-mist-500">{source.publisher}</p>
-              <div className="mt-0.5 flex flex-wrap items-center gap-2">
-                <a
-                  href={source.url}
-                  target="_blank"
-                  rel="noreferrer noopener"
-                  className="text-[11px] text-info underline decoration-info/40 underline-offset-2"
-                >
-                  {source.url}
-                </a>
-                <Badge tone={source.verification === "verified" ? "signal" : "caution"}>
-                  {source.verification === "verified" ? "verified" : "unverified"}
-                </Badge>
+            <div key={`${source.title}-${source.publisher}`} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5 sm:px-5">
+              <div className="min-w-0 flex-1">
+                <p className="text-[12px] font-medium text-mist-100">{source.title}</p>
+                <p className="text-[11px] text-mist-500">{source.publisher}</p>
               </div>
-            </li>
+              <a
+                href={source.url}
+                target="_blank"
+                rel="noreferrer noopener"
+                className="min-w-0 truncate text-[11px] text-info underline decoration-info/30 underline-offset-2"
+              >
+                {source.url}
+              </a>
+              <Badge tone={source.verification === "verified" ? "signal" : "caution"}>
+                {source.verification === "verified" ? "verified" : "unverified"}
+              </Badge>
+            </div>
           ))}
-        </ul>
+        </div>
       </Panel>
 
       <Panel title="Trust tiers" eyebrow="How weight is set">
-        <ul className="space-y-1.5">
+        <dl className="divide-y divide-line-soft">
           {tiers.map((entry) => (
-            <li key={entry.tier} className="flex gap-2 text-[11px] leading-snug text-mist-400">
-              <span className="w-20 shrink-0 font-mono text-[9px] uppercase tracking-[0.1em] text-mist-500">
-                {tierLabel[entry.tier]}
-              </span>
-              <span>{entry.note}</span>
-            </li>
+            <div key={entry.tier} className="grid gap-1 py-2 first:pt-0 last:pb-0 sm:grid-cols-[110px_minmax(0,1fr)] sm:gap-3">
+              <dt className="font-mono text-[10px] uppercase tracking-[0.08em] text-mist-500">{tierLabel[entry.tier]}</dt>
+              <dd className="text-[11px] leading-snug text-mist-400">{entry.note}</dd>
+            </div>
           ))}
-        </ul>
+        </dl>
       </Panel>
     </div>
   );

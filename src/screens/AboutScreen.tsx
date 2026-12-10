@@ -60,9 +60,10 @@ const securityNotes = [
 ];
 
 const limits = [
-  "No live market data. No filing text. No verified citation. Every demo passage is a paraphrase, not a quotation.",
+  "No live market prices. No filing text. No verified citation. Every demo passage is a paraphrase, not a quotation.",
   "No price series and no market reaction. The probability is a teaching estimate on a 50 percent anchor.",
-  "The AI path was not exercised against the live provider in this session if the run record says simulated fallback.",
+  "External headlines come from official public RSS feeds and are context only. They are not scored as evidence.",
+  "If a run record says simulated fallback, the model did not complete that run. Only a run labelled AI generated is model output.",
   "No account and no sign-in. Run history lives in this browser tab only, so a new tab starts empty.",
   "The paper portfolio is a simulation. It is not linked to the research runs and it never sends an order.",
 ];
@@ -74,7 +75,12 @@ export function AboutScreen() {
         eyebrow="About"
         title="What SENTINEL is, and what it is not"
         description="SENTINEL is a research and evidence desk for Indian listed companies, built as a competition prototype. It is designed to show its work."
-        meta={<Badge tone="neutral">Version 0.3.0 · Phase 2</Badge>}
+        meta={
+          <>
+            <Badge tone="neutral">Version 0.4.0 · Phase 3</Badge>
+            <Badge tone="caution">Demo dataset</Badge>
+          </>
+        }
       />
 
       <Panel title="Disclosures" eyebrow="Read this first">
@@ -99,6 +105,41 @@ export function AboutScreen() {
             </div>
           ))}
         </div>
+      </Panel>
+
+      <Panel title="External data" eyebrow="What is connected">
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[520px] text-left">
+            <thead>
+              <tr className="border-b border-line-soft">
+                {["Source", "Publisher", "Kind", "Status"].map((head) => (
+                  <th key={head} className="pb-2 pr-3 font-mono text-[9px] font-medium uppercase tracking-[0.1em] text-mist-500">
+                    {head}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {[
+                ["RBI press releases", "Reserve Bank of India", "Official RSS", "Fetched live through the proxy"],
+                ["SEBI releases and orders", "SEBI", "Official RSS", "Fetched live through the proxy"],
+                ["Corporate announcements", "National Stock Exchange", "Official RSS", "Fetched live through the proxy"],
+                ["Market prices", "None", "Not connected", "No licensed feed. No price is shown."],
+              ].map(([name, publisher, kind, status]) => (
+                <tr key={name} className="border-b border-line-soft/60 last:border-0">
+                  <td className="py-2 pr-3 text-[12px] text-mist-100">{name}</td>
+                  <td className="py-2 pr-3 text-[11px] text-mist-400">{publisher}</td>
+                  <td className="py-2 pr-3 text-[11px] text-mist-400">{kind}</td>
+                  <td className="py-2 text-[11px] text-mist-400">{status}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <p className="mt-2.5 text-[11px] leading-relaxed text-mist-500">
+          Feeds are read through a same-origin proxy with a five-minute cache and a 10-second timeout. A failed fetch is
+          shown with its HTTP status. No login, cookie or rate limit is bypassed.
+        </p>
       </Panel>
 
       <div className="grid gap-4 md:grid-cols-2">

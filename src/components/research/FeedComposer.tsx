@@ -7,6 +7,7 @@ import type { FeedItem, FeedStatus } from "../../types/research";
 import { Badge } from "../Badge";
 import { Icon } from "../Icon";
 import { Panel } from "../Panel";
+import { Button, Field, Select, TextArea, TextInput } from "../ui";
 
 const statuses: { value: FeedStatus; label: string; hint: string }[] = [
   { value: "regulator_release", label: "Regulator release", hint: "Checked against a regulator domain only" },
@@ -16,9 +17,6 @@ const statuses: { value: FeedStatus; label: string; hint: string }[] = [
   { value: "analyst_opinion", label: "Analyst opinion", hint: "Opinion weight only" },
   { value: "social_rumour", label: "Social post / rumour", hint: "Recorded, refused, zero weight" },
 ];
-
-const inputClass =
-  "w-full rounded-md border border-line bg-ink-850 px-2.5 py-2 text-[13px] text-mist-100 outline-none focus:border-signal/60";
 
 const defaultForm = {
   companyId: "co-demo-energy",
@@ -36,10 +34,6 @@ function claimFrom(content: string, title: string): string {
   return claim.length > 180 ? `${claim.slice(0, 177)}…` : claim;
 }
 
-/**
- * Judge tools. Three one-click test cases plus a form for a new feed item.
- * Nothing here trusts the submitted text.
- */
 export function FeedComposer() {
   const { judgeFeed, runScenario, addFeed, removeFeed, clearFeed, run, busy } = useResearch();
   const [form, setForm] = useState(defaultForm);
@@ -74,169 +68,144 @@ export function FeedComposer() {
     setError(null);
     addFeed(item);
     await run(
-      {
-        question: "Does this new item change the case, and why?",
-        companyId: form.companyId,
-        eventId: null,
-      },
+      { question: "Does this new item change the case, and why?", companyId: form.companyId, eventId: null },
       [...judgeFeed.filter((entry) => entry.id !== item.id), item],
     );
     setForm((current) => ({ ...current, title: "", content: "", sourceUrl: "", sourceName: "" }));
   };
 
   return (
-    <Panel
-      title="Judge tools"
-      eyebrow="Live event injection"
-      action={<Badge tone="info">3 test cases</Badge>}
-    >
+    <Panel title="Judge tools" eyebrow="Live event injection" action={<Badge tone="info">3 test cases</Badge>}>
       <p className="text-[12px] leading-relaxed text-mist-300">
-        Each test case loads a feed item and reruns the analysis. The result panel shows what changed, what was refused
-        and why. Nothing submitted here is trusted on arrival.
+        Each test case loads a feed item and reruns the analysis. The result shows what changed, what was refused and
+        why. Nothing submitted here is trusted on arrival.
       </p>
 
-      <div className="mt-3 space-y-2">
-        {judgeScenarios.map((scenario) => (
-          <div key={scenario.id} className="rounded-md border border-line-soft bg-ink-850/50 px-2.5 py-2">
-            <div className="flex items-start justify-between gap-2">
+      <ol className="mt-3 divide-y divide-line-soft">
+        {judgeScenarios.map((scenario, index) => (
+          <li key={scenario.id} className="flex items-start justify-between gap-3 py-2.5 first:pt-0">
+            <div className="flex min-w-0 gap-3">
+              <span className="numeric mt-0.5 font-mono text-[10px] text-mist-600">0{index + 1}</span>
               <div className="min-w-0">
-                <p className="text-[12px] font-medium text-mist-100">{scenario.label}</p>
+                <p className="text-[12px] font-medium text-mist-100">{scenario.label.replace(/^\d+ · /, "")}</p>
                 <p className="mt-0.5 text-[11px] leading-snug text-mist-500">{scenario.expectation}</p>
               </div>
-              <button
-                type="button"
-                onClick={() => void runScenario(scenario.item)}
-                disabled={busy}
-                className="shrink-0 rounded-md border border-signal/40 bg-signal/10 px-2.5 py-1.5 font-mono text-[10px] uppercase tracking-[0.1em] text-signal disabled:opacity-40"
-              >
-                {busy ? "…" : "Run"}
-              </button>
             </div>
-          </div>
+            <Button size="sm" variant="secondary" onClick={() => void runScenario(scenario.item)} disabled={busy} className="shrink-0">
+              {busy ? "…" : "Run"}
+            </Button>
+          </li>
         ))}
-      </div>
+      </ol>
 
-      <div className="mt-4 border-t border-line-soft pt-3">
-        <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-mist-500">Add your own feed item</p>
-        <div className="mt-2 space-y-2">
-          <label className="block">
-            <span className="text-[11px] text-mist-400">Company</span>
-            <select
-              className={inputClass}
-              value={form.companyId}
-              onChange={(event) => setForm({ ...form, companyId: event.target.value })}
-            >
+      <div className="mt-4 border-t border-line pt-4">
+        <p className="text-[13px] font-semibold text-mist-50">Add your own feed item</p>
+        <p className="mt-0.5 text-[11px] text-mist-500">
+          The guard scans the text first. The first sentence becomes the claim under review.
+        </p>
+
+        <div className="mt-3 grid gap-3 sm:grid-cols-2">
+          <Field label="Company">
+            <Select value={form.companyId} onChange={(event) => setForm({ ...form, companyId: event.target.value })}>
               {demoCompanies.map((company) => (
                 <option key={company.id} value={company.id}>
                   {company.name}
                 </option>
               ))}
-            </select>
-          </label>
+            </Select>
+          </Field>
 
-          <label className="block">
-            <span className="text-[11px] text-mist-400">Title</span>
-            <input
-              className={inputClass}
+          <Field label="Title" hint="8+ chars">
+            <TextInput
               value={form.title}
               onChange={(event) => setForm({ ...form, title: event.target.value })}
               placeholder="What does the item announce?"
             />
-          </label>
+          </Field>
 
-          <label className="block">
-            <span className="text-[11px] text-mist-400">Content</span>
-            <textarea
-              className={`${inputClass} min-h-24 resize-y`}
-              value={form.content}
-              onChange={(event) => setForm({ ...form, content: event.target.value })}
-              placeholder="Paste the text. SENTINEL treats it as untrusted data. The first sentence becomes the claim under review."
+          <div className="sm:col-span-2">
+            <Field label="Content" hint="20+ chars">
+              <TextArea
+                value={form.content}
+                onChange={(event) => setForm({ ...form, content: event.target.value })}
+                placeholder="Paste the text. SENTINEL treats it as untrusted data."
+                className="min-h-[96px]"
+              />
+            </Field>
+          </div>
+
+          <Field label="Source URL">
+            <TextInput
+              value={form.sourceUrl}
+              onChange={(event) => setForm({ ...form, sourceUrl: event.target.value })}
+              placeholder="https://…"
+              inputMode="url"
             />
-          </label>
+          </Field>
 
-          <div className="grid gap-2 sm:grid-cols-2">
-            <label className="block">
-              <span className="text-[11px] text-mist-400">Source URL</span>
-              <input
-                className={inputClass}
-                value={form.sourceUrl}
-                onChange={(event) => setForm({ ...form, sourceUrl: event.target.value })}
-                placeholder="https://…"
-                inputMode="url"
-              />
-            </label>
-            <label className="block">
-              <span className="text-[11px] text-mist-400">Source name (optional)</span>
-              <input
-                className={inputClass}
-                value={form.sourceName}
-                onChange={(event) => setForm({ ...form, sourceName: event.target.value })}
-                placeholder="Publisher"
-              />
-            </label>
-          </div>
+          <Field label="Source name" hint="optional">
+            <TextInput
+              value={form.sourceName}
+              onChange={(event) => setForm({ ...form, sourceName: event.target.value })}
+              placeholder="Publisher"
+            />
+          </Field>
 
-          <div className="grid gap-2 sm:grid-cols-2">
-            <label className="block">
-              <span className="text-[11px] text-mist-400">Declared source status</span>
-              <select
-                className={inputClass}
-                value={form.status}
-                onChange={(event) => setForm({ ...form, status: event.target.value as FeedStatus })}
-              >
-                {statuses.map((status) => (
-                  <option key={status.value} value={status.value}>
-                    {status.label}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="block">
-              <span className="text-[11px] text-mist-400">Direction for the case</span>
-              <select
-                className={inputClass}
-                value={form.direction}
-                onChange={(event) => setForm({ ...form, direction: event.target.value as FeedItem["direction"] })}
-              >
-                <option value="negative">Negative</option>
-                <option value="positive">Positive</option>
-                <option value="neutral">Neutral</option>
-                <option value="unclear">Unclear</option>
-              </select>
-            </label>
-          </div>
+          <Field label="Declared status">
+            <Select
+              value={form.status}
+              onChange={(event) => setForm({ ...form, status: event.target.value as FeedStatus })}
+            >
+              {statuses.map((status) => (
+                <option key={status.value} value={status.value}>
+                  {status.label}
+                </option>
+              ))}
+            </Select>
+          </Field>
 
-          <p className="text-[11px] leading-snug text-mist-500">
-            {statuses.find((status) => status.value === form.status)?.hint}. A status is a declaration, not a check.
-          </p>
-
-          {error && <p className="text-[11px] text-alert">{error}</p>}
-
-          <button
-            type="button"
-            onClick={() => void submit()}
-            disabled={busy}
-            className="inline-flex w-full items-center justify-center gap-2 rounded-md border border-signal/40 bg-signal/10 px-3 py-2 text-[13px] font-medium text-signal disabled:opacity-40 sm:w-auto"
-          >
-            <Icon name="check" className="size-4" />
-            {busy ? "Running…" : "Add item and rerun"}
-          </button>
+          <Field label="Direction for the case">
+            <Select
+              value={form.direction}
+              onChange={(event) => setForm({ ...form, direction: event.target.value as FeedItem["direction"] })}
+            >
+              <option value="negative">Negative</option>
+              <option value="positive">Positive</option>
+              <option value="neutral">Neutral</option>
+              <option value="unclear">Unclear</option>
+            </Select>
+          </Field>
         </div>
+
+        <p className="mt-2 text-[11px] leading-snug text-mist-500">
+          {statuses.find((status) => status.value === form.status)?.hint}. A status is a declaration, not a check.
+        </p>
+
+        {error && (
+          <p role="alert" className="mt-2 text-[12px] text-alert">
+            {error}
+          </p>
+        )}
+
+        <Button variant="primary" onClick={() => void submit()} disabled={busy} className="mt-3 w-full sm:w-auto">
+          <Icon name="check" className="size-4" />
+          {busy ? "Running…" : "Add item and rerun"}
+        </Button>
       </div>
 
       {judgeFeed.length > 0 && (
-        <div className="mt-3 rounded-md border border-line-soft bg-ink-850/50 px-2.5 py-2">
+        <div className="mt-4 border-t border-line-soft pt-3">
           <div className="flex items-center justify-between gap-2">
-            <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-mist-500">Pending judge items</p>
-            <button type="button" onClick={clearFeed} className="text-[11px] text-mist-400 underline">
+            <p className="eyebrow">Pending judge items</p>
+            <button type="button" onClick={clearFeed} className="text-[11px] text-mist-400 underline hover:text-mist-100">
               Clear all
             </button>
           </div>
-          <ul className="mt-1.5 space-y-1">
+          <ul className="mt-2 space-y-1.5">
             {judgeFeed.map((item) => (
-              <li key={item.id} className="flex items-start justify-between gap-2 text-[11px] leading-snug text-mist-300">
+              <li key={item.id} className="flex items-start justify-between gap-3 text-[11px] leading-snug text-mist-300">
                 <span className="min-w-0">{item.title}</span>
-                <button type="button" onClick={() => removeFeed(item.id)} className="shrink-0 text-mist-500 underline">
+                <button type="button" onClick={() => removeFeed(item.id)} className="shrink-0 text-[11px] text-mist-500 underline hover:text-mist-100">
                   remove
                 </button>
               </li>

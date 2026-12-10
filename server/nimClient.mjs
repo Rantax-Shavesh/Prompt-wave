@@ -104,9 +104,20 @@ export async function chatCompletion(opts) {
     } catch {
       detail = "";
     }
+    // Provider detail stays in the server log. The browser gets a short,
+    // stable message, so a raw provider payload is never shown or stored.
+    console.error(`[nim] upstream ${response.status} ${scrub(detail).slice(0, 200)}`);
+    const label =
+      response.status === 429
+        ? "rate limited"
+        : response.status === 401 || response.status === 403
+          ? "access refused"
+          : response.status >= 500
+            ? "service unavailable"
+            : "request rejected";
     throw new NimError(
       classifyStatus(response.status),
-      `NVIDIA NIM returned HTTP ${response.status}.${detail ? ` ${detail}` : ""}`,
+      `NVIDIA NIM returned HTTP ${response.status} (${label}).`,
       response.status,
     );
   }

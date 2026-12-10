@@ -8,11 +8,13 @@ import { NotFoundScreen } from "./screens/NotFoundScreen";
 import { PortfolioScreen } from "./screens/PortfolioScreen";
 import { ResearchScreen } from "./screens/ResearchScreen";
 import { ResearchProvider } from "./state/ResearchStore";
+import { LiveSourcesProvider } from "./state/LiveSources";
 
 export default function App() {
   return (
     <ResearchProvider>
-      <Routes>
+      <LiveSourcesProvider>
+        <Routes>
         <Route element={<AppShell />}>
           <Route index element={<DeskScreen />} />
           <Route path="market" element={<MarketScreen />} />
@@ -22,8 +24,9 @@ export default function App() {
           <Route path="portfolio" element={<PortfolioScreen />} />
           <Route path="about" element={<AboutScreen />} />
           <Route path="*" element={<NotFoundScreen />} />
-        </Route>
-      </Routes>
+          </Route>
+        </Routes>
+      </LiveSourcesProvider>
     </ResearchProvider>
   );
 }

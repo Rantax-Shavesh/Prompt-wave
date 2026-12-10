@@ -4,18 +4,27 @@ import type { AnalysisMode, ConfidenceBand, Provenance, RiskSeverity } from "../
 type Tone = "neutral" | "signal" | "caution" | "alert" | "info";
 
 const toneClasses: Record<Tone, string> = {
-  neutral: "border-line bg-ink-800 text-mist-300",
-  signal: "border-signal/40 bg-signal/10 text-signal",
-  caution: "border-caution/40 bg-caution/10 text-caution",
-  alert: "border-alert/40 bg-alert/10 text-alert",
-  info: "border-info/40 bg-info/10 text-info",
+  neutral: "border-line text-mist-300",
+  signal: "border-signal/40 text-signal",
+  caution: "border-caution/40 text-caution",
+  alert: "border-alert/40 text-alert",
+  info: "border-info/40 text-info",
 };
 
-export function Badge({ children, tone = "neutral" }: { children: ReactNode; tone?: Tone }) {
+const dotClasses: Record<Tone, string> = {
+  neutral: "bg-mist-500",
+  signal: "bg-signal",
+  caution: "bg-caution",
+  alert: "bg-alert",
+  info: "bg-info",
+};
+
+export function Badge({ children, tone = "neutral", dot = true }: { children: ReactNode; tone?: Tone; dot?: boolean }) {
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded border px-2 py-0.5 font-mono text-[10px] font-medium uppercase tracking-[0.12em] ${toneClasses[tone]}`}
+      className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-md border bg-ink-900/60 px-2 py-[3px] text-[10px] font-medium uppercase tracking-[0.1em] ${toneClasses[tone]}`}
     >
+      {dot && <span className={`size-1 rounded-full ${dotClasses[tone]}`} aria-hidden="true" />}
       {children}
     </span>
   );
@@ -34,7 +43,7 @@ export function ModeBadge({ mode, model }: { mode: AnalysisMode; model?: string 
       </Badge>
     );
   }
-  return <Badge tone="caution">Simulated fallback · rules only</Badge>;
+  return <Badge tone="caution">Simulated fallback</Badge>;
 }
 
 export function ConfidenceBadge({ band }: { band: ConfidenceBand }) {

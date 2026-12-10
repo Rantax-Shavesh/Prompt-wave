@@ -1,15 +1,38 @@
 # Deployment
 
-**Live application:** https://sentinel-research-desk-sq7t01.freebuff.site
+## Current status (Phase 3)
 
-- Platform: Cloudflare Workers, via the Sites deploy (static assets + one Worker).
-- Site id: `9c7440c5-f9ec-4e5f-b5fe-9f85c242948d`
-- Preview URL: https://sentinel-research-desk-sq7t01-preview.freebuff.site
-- Environment: production published, preview available.
+| Environment | URL | Build | Status |
+| --- | --- | --- | --- |
+| Production | https://sentinel-research-desk-sq7t01.freebuff.site | Phase 2 static demo | Unchanged, published |
+| Preview (dev server) | Ask the chat for the current host | Phase 3 full stack | Not a deploy |
 
-## What is deployed
+Phase 3 is **not** deployed. The instruction was to wait for review, and the production site
+still serves the Phase 2 build. Do not read the production URL as the Phase 3 design or as a
+live-data build.
 
-A static, deterministic demo build:
+## Why production was not replaced
+
+The Phase 3 preview needs the Node server for two things:
+
+1. the NVIDIA NIM proxy, which keeps `Nvida_nim_key` server-side;
+2. the official RSS proxy, which avoids browser CORS and enforces the allowlist.
+
+Cloudflare Workers cannot run `server/nimEndpoint.mjs`. A release would need both routes
+ported to the Worker with the same guards:
+
+- explicit origin allowlist (`SENTINEL_ALLOWED_ORIGINS`) and same-origin check;
+- body limit 48 kB, at most 20 messages, 8,000 chars per message;
+- output token cap 1,600;
+- 30 requests per minute per client;
+- 10-second timeout and 400 kB cap per feed, five-minute cache;
+- the feed allowlist limited to RBI, SEBI and NSE, with no redirect to another host.
+
+Only then would the key be added with `sites_setup set_secret`, and only after the user
+approves a new release. The current static demo remains safe because it makes no AI call,
+shows `Not connected` for feeds and holds no key.
+
+## Static demo build (Phase 2, still live)
 
 ```
 VITE_SENTINEL_DEMO_ONLY=1 npm run build
@@ -17,35 +40,26 @@ VITE_SENTINEL_DEMO_ONLY=1 npm run build
 
 - `deploy/worker.mjs` serves `dist/` and falls back to `index.html` for client routes.
 - Any `/api/` request returns `404 {"error":{"category":"demo", ...}}`.
-- No secret, no `.env.local`, no source map and no `server/` code is uploaded.
-- `DEMO_ONLY` stops the browser from calling `/api/nim/chat` at all, so no broken
-  request appears in the console and no fake model result is possible.
+- No secret, `.env.local`, source map or `server/` code is uploaded.
 
-## Why the AI endpoint is not on this host
-
-Cloudflare Workers cannot run the Node HTTP server in `server/nimEndpoint.mjs`. Porting it
-would mean re-implementing the origin guard, body cap, message cap, token cap and rate
-limit in a second place, with the live key in a new secret. That was not done, because the
-risk was not justified for a competition build and the brief says not to expose the key.
-The full stack still runs locally (`npm run dev` + `npm run server`).
-
-## Reproduce the deploy
+## Reproduce the Phase 3 preview
 
 ```bash
 npm ci
-VITE_SENTINEL_DEMO_ONLY=1 npm run build
-# deploy deploy/manifest.json with the Sites tool
+SENTINEL_ALLOWED_ORIGINS=https://<preview-host> npm run server   # port 8787
+__VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS=<preview-host> npm run dev
 ```
 
-## Post-deploy checks performed
+The Vite dev server proxies `/api` to `127.0.0.1:8787`.
 
-- `/`, `/research`, `/evidence`, `/portfolio`, `/about` return 200 HTML (deep links work).
-- `/api/nim/chat` returns 404 with the demo error body.
-- A full research run on the production URL shows `Simulated fallback · rules only`,
-  `Model calls 0` and `Deterministic demo build`.
-- No request to `/api/` from the page; no console errors; no horizontal overflow at
-  360, 390 and 1280 px.
-- The three judge scenarios on the production URL give 59→48, 67→67 (refused) and
-  67→67 (quarantined).
-- The built bundle contains no key material (`grep` for `nvapi-`, `Nvida_nim_key`,
-  `NVIDIA_NIM_KEY` found nothing).
+## Checks performed in Phase 3
+
+- `npm test` (78 tests, 9 files) and `npm run typecheck` pass.
+- Production build with `VITE_SENTINEL_DEMO_ONLY=1` passes.
+- Browser: research run, three judge scenarios, custom feed item, evidence filters,
+  portfolio stress, refresh and session history at 360×780, 390×844 and 1280×900.
+- Browser: 18 route/width pairs show zero horizontal overflow.
+- Live feeds: RBI, SEBI and NSE each returned HTTP 200 through the proxy and rendered with
+  a retrieval timestamp. The server cache returned `cached: true` on the next request.
+- NVIDIA NIM: one controlled call returned HTTP 200 with empty content (reasoning used the
+  token budget); a later four-call run returned HTTP 503. No live text is claimed.

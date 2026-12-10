@@ -1,28 +1,38 @@
 @import "tailwindcss";
 
+/*
+ * SENTINEL design tokens.
+ * A restrained institutional palette: deep slate canvas, warm off-white text,
+ * one verdigris accent for signal, and muted amber / clay for caution.
+ * No glow, no gradient, no decorative motion.
+ */
 @theme {
-  --color-ink-950: #070b10;
-  --color-ink-900: #0b1118;
-  --color-ink-850: #0e1620;
-  --color-ink-800: #111a23;
-  --color-ink-700: #182631;
-  --color-line: #22313f;
-  --color-line-soft: #1a2733;
+  --color-ink-950: #06090d;
+  --color-ink-900: #0a0f14;
+  --color-ink-850: #0e141b;
+  --color-ink-800: #121a23;
+  --color-ink-750: #16202a;
+  --color-ink-700: #1b2732;
+  --color-line: #24313d;
+  --color-line-soft: #16202a;
 
-  --color-mist-50: #f4f8fb;
-  --color-mist-100: #e6eef5;
-  --color-mist-300: #b3c3d2;
-  --color-mist-500: #7e91a2;
-  --color-mist-600: #637888;
+  --color-mist-50: #f3f7fa;
+  --color-mist-100: #e2eaf1;
+  --color-mist-200: #c8d5df;
+  --color-mist-300: #a8b7c4;
+  --color-mist-400: #8b9aa8;
+  --color-mist-500: #778793;
+  --color-mist-600: #5b6a75;
 
-  --color-signal: #34d399;
-  --color-signal-dim: #14532d;
-  --color-caution: #f5b544;
-  --color-alert: #f87171;
-  --color-info: #60a5fa;
+  --color-signal: #4cb392;
+  --color-signal-soft: #1d3b33;
+  --color-caution: #c9a44c;
+  --color-alert: #cf7063;
+  --color-info: #7295ba;
 
-  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, "SF Mono", Menlo, monospace;
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --font-display: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, ui-serif, serif;
+  --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
 }
 
 @layer base {
@@ -32,7 +42,7 @@
 
   html {
     color-scheme: dark;
-    scrollbar-color: var(--color-line) var(--color-ink-950);
+    scrollbar-color: var(--color-ink-700) var(--color-ink-950);
   }
 
   body {
@@ -40,6 +50,8 @@
     background-color: var(--color-ink-950);
     color: var(--color-mist-100);
     font-family: var(--font-sans);
+    font-size: 14px;
+    line-height: 1.55;
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
   }
@@ -48,25 +60,46 @@
     min-height: 100dvh;
   }
 
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+
   :focus-visible {
     outline: 2px solid var(--color-signal);
     outline-offset: 2px;
-    border-radius: 4px;
+    border-radius: 6px;
   }
 
   ::selection {
-    background: rgba(52, 211, 153, 0.28);
+    background: rgba(76, 179, 146, 0.24);
+  }
+
+  button,
+  a,
+  select,
+  input,
+  textarea {
+    touch-action: manipulation;
   }
 }
 
 @layer utilities {
-  .grid-noise {
-    background-image:
-      linear-gradient(to right, rgba(34, 49, 63, 0.35) 1px, transparent 1px),
-      linear-gradient(to bottom, rgba(34, 49, 63, 0.35) 1px, transparent 1px);
-    background-size: 44px 44px;
-    -webkit-mask-image: radial-gradient(ellipse 80% 60% at 50% 0%, #000 35%, transparent 100%);
-    mask-image: radial-gradient(ellipse 80% 60% at 50% 0%, #000 35%, transparent 100%);
+  .font-display {
+    font-family: var(--font-display);
+    font-weight: 500;
+    letter-spacing: -0.01em;
+  }
+
+  .eyebrow {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    font-weight: 500;
+    line-height: 1.2;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--color-mist-500);
   }
 
   .numeric {
@@ -80,6 +113,18 @@
 
   .safe-top {
     padding-top: env(safe-area-inset-top);
+  }
+
+  .no-scrollbar {
+    scrollbar-width: none;
+  }
+
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+
+  .hairline {
+    border-color: var(--color-line-soft);
   }
 }
 
